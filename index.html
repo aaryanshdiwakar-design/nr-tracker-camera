@@ -2,29 +2,75 @@
 <html>
 <head>
   <title>NR TRACKER CAMERA</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
-<body style="font-family:Arial;text-align:center;padding:30px">
-  <h1>NR TRACKER CAMERA</h1>
+<body style="font-family:Arial;text-align:center;padding:20px">
+  <h1>NR TRACKER</h1>
+  <h3>Employee Check In</h3>
+
+  <input id="employeeId" placeholder="Employee ID">
+  <br><br>
+
   <video id="camera" width="320" autoplay playsinline></video>
+  <br><br>
+
+  <button onclick="checkIn()">CHECK IN</button>
   <p id="status">Camera starting...</p>
 
-  <script>
-    async function startCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true
-        });
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxRl_R_Cl-mphEFbGK8zvWnea8UB_6jZ_iDbQL6lKwEhsiLfVbJMqiWBYLRAZg1BlQmWg/exec";
 
-        document.getElementById('camera').srcObject = stream;
-        document.getElementById('status').innerText =
-          'Camera working successfully!';
-      } catch (error) {
-        document.getElementById('status').innerText =
-          'Camera error: ' + error.message;
-      }
-    }
+navigator.mediaDevices.getUserMedia({video:true})
+.then(stream => {
+  document.getElementById("camera").srcObject = stream;
+  document.getElementById("status").innerText = "Camera ready";
+})
+.catch(error => {
+  document.getElementById("status").innerText = "Camera error: " + error.message;
+});
 
-    startCamera();
-  </script>
+function checkIn() {
+  const employeeId = document.getElementById("employeeId").value.trim();
+  const status = document.getElementById("status");
+
+  if (!employeeId) {
+    status.innerText = "Employee ID enter karo";
+    return;
+  }
+
+  status.innerText = "Location getting...";
+
+  navigator.geolocation.getCurrentPosition(position => {
+    status.innerText = "Saving attendance...";
+
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = API_URL;
+    form.target = "_blank";
+
+    const data = {
+      employeeId: employeeId,
+      lat: position.coords.latitude,
+      lng: position.coords.longitude
+    };
+
+    Object.keys(data).forEach(key => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = key;
+      input.value = data[key];
+      form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
+    form.remove();
+
+    status.innerText = "Request sent. Check the new tab.";
+  }, error => {
+    status.innerText = "Location error: " + error.message;
+  });
+}
+</script>
 </body>
 </html>

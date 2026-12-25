@@ -1,76 +1,133 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>NR TRACKER CAMERA</title>
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NR TRACKER</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#f3f5f7;margin:0;padding:20px;color:#17202a}
+    .wrap{max-width:520px;margin:20px auto;background:white;padding:24px;border-radius:14px;box-shadow:0 4px 18px #0001}
+    h1{text-align:center;margin:0 0 6px;color:#123b66}
+    .sub{text-align:center;color:#667;margin:0 0 22px}
+    input,button{box-sizing:border-box;width:100%;padding:13px;margin:7px 0;border-radius:8px;font-size:16px}
+    input{border:1px solid #ccd3da}
+    button{border:0;background:#087d45;color:white;font-weight:bold;cursor:pointer}
+    button.secondary{background:#164a75}
+    video{width:100%;max-height:300px;background:#111;border-radius:10px;margin-top:10px}
+    #status{min-height:42px;text-align:center;white-space:pre-wrap;color:#164a35}
+    .note{font-size:12px;color:#667;line-height:1.5}
+    details{margin-top:20px;border-top:1px solid #ddd;padding-top:14px}
+  </style>
 </head>
-<body style="font-family:Arial;text-align:center;padding:20px">
+<body>
+<div class="wrap">
   <h1>NR TRACKER</h1>
-  <h3>Employee Check In</h3>
+  <p class="sub">Employee Attendance — Check In Only</p>
 
-  <input id="employeeId" placeholder="Employee ID">
-  <br><br>
+  <label for="employeeId">Employee ID</label>
+  <input id="employeeId" autocomplete="off" placeholder="Enter registered Employee ID">
 
-  <video id="camera" width="320" autoplay playsinline></video>
-  <br><br>
+  <video id="camera" autoplay playsinline muted></video>
+  <button id="startBtn" class="secondary" type="button">START CAMERA</button>
+  <button id="checkBtn" type="button">CHECK IN</button>
+  <p id="status">Start camera, enter your Employee ID, then press CHECK IN.</p>
+  <p class="note">GPS is requested only when CHECK IN is pressed. Camera preview is used for this page; this version does not identify a face.</p>
 
-  <button onclick="checkIn()">CHECK IN</button>
-  <p id="status">Camera starting...</p>
+  <details>
+    <summary>Admin: Register Employee</summary>
+    <input id="adminId" autocomplete="off" placeholder="New Employee ID">
+    <input id="adminName" autocomplete="name" placeholder="Employee Name">
+    <input id="adminVendor" autocomplete="organization" placeholder="Vendor Name">
+    <button id="registerBtn" class="secondary" type="button">REGISTER EMPLOYEE</button>
+    <p class="note">Registration is one-time. Protect this admin page/link; this basic prototype does not include admin login.</p>
+  </details>
+
+  <details>
+    <summary>Admin: Export Excel</summary>
+    <button id="exportBtn" class="secondary" type="button">DOWNLOAD ATTENDANCE XLSX</button>
+    <p class="note">The export file is created in the Google account that owns the Apps Script project.</p>
+  </details>
+</div>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbxRl_R_Cl-mphEFbGK8zvWnea8UB_6jZ_iDbQL6lKwEhsiLfVbJMqiWBYLRAZg1BlQmWg/exec";
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxRl_R_Cl-mphEFbGK8zvWnea8UB_6jZ_iDbQL6lKwEhsiLfVbJMqiWBYLRAZg1BlQmWg/exec';
+  const statusEl = document.getElementById('status');
+  let cameraStream = null;
 
-navigator.mediaDevices.getUserMedia({video:true})
-.then(stream => {
-  document.getElementById("camera").srcObject = stream;
-  document.getElementById("status").innerText = "Camera ready";
-})
-.catch(error => {
-  document.getElementById("status").innerText = "Camera error: " + error.message;
-});
+  document.getElementById('startBtn').addEventListener('click', async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera API not available. Open this page using its HTTPS GitHub Pages URL.');
+      }
+      cameraStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}, audio: false});
+      document.getElementById('camera').srcObject = cameraStream;
+      statusEl.textContent = 'Camera ready.';
+    } catch (e) {
+      statusEl.textContent = 'Camera error: ' + e.message;
+    }
+  });
 
-function checkIn() {
-  const employeeId = document.getElementById("employeeId").value.trim();
-  const status = document.getElementById("status");
-
-  if (!employeeId) {
-    status.innerText = "Employee ID enter karo";
-    return;
-  }
-
-  status.innerText = "Location getting...";
-
-  navigator.geolocation.getCurrentPosition(position => {
-    status.innerText = "Saving attendance...";
-
-    const form = document.createElement("form");
-    form.method = "POST";
+  function submitToAppsScript(fields, message) {
+    const form = document.createElement('form');
+    form.method = 'POST';
     form.action = API_URL;
-    form.target = "_blank";
+    form.target = '_blank';
 
-    const data = {
-      employeeId: employeeId,
-      lat: position.coords.latitude,
-      lng: position.coords.longitude
-    };
-
-    Object.keys(data).forEach(key => {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = key;
-      input.value = data[key];
+    Object.entries(fields).forEach(([name, value]) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = value;
       form.appendChild(input);
     });
-
     document.body.appendChild(form);
     form.submit();
     form.remove();
+    statusEl.textContent = message + ' A new tab should show the result.';
+  }
 
-    status.innerText = "Request sent. Check the new tab.";
-  }, error => {
-    status.innerText = "Location error: " + error.message;
+  document.getElementById('checkBtn').addEventListener('click', () => {
+    const employeeId = document.getElementById('employeeId').value.trim();
+    if (!employeeId) {
+      statusEl.textContent = 'Please enter your registered Employee ID.';
+      return;
+    }
+    if (!cameraStream) {
+      statusEl.textContent = 'Please start the camera first.';
+      return;
+    }
+    statusEl.textContent = 'Requesting GPS permission...';
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'This browser does not support GPS location.';
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => submitToAppsScript({
+        employeeId,
+        lat: String(pos.coords.latitude),
+        lng: String(pos.coords.longitude)
+      }, 'Check-in request sent.'),
+      err => statusEl.textContent = 'Location error: ' + err.message,
+      {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}
+    );
   });
-}
+
+  document.getElementById('registerBtn').addEventListener('click', () => {
+    const employeeId = document.getElementById('adminId').value.trim();
+    const employeeName = document.getElementById('adminName').value.trim();
+    const vendorName = document.getElementById('adminVendor').value.trim();
+    if (!employeeId || !employeeName || !vendorName) {
+      statusEl.textContent = 'Fill Employee ID, Employee Name and Vendor Name.';
+      return;
+    }
+    submitToAppsScript({action:'register', employeeId, employeeName, vendorName},
+      'Registration request sent.');
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    statusEl.textContent = 'For Excel export, use the Apps Script function exportAttendanceXlsx from the editor for now.';
+    statusEl.textContent += '\nSelect exportAttendanceXlsx in the function list and click Run; authorize Drive access, then find the file in Google Drive.';
+  });
 </script>
 </body>
 </html>
